@@ -1,0 +1,5 @@
+# Lightweight UI/runtime dependencies (versions of the tested local environment).
+numpy==2.5.5
+Pillow==13.0.0
+streamlit==1.67.0
+cryptography>=42

@@ -1,0 +1,8 @@
+# ML dependencies, kept separate because they are large (versions of the tested local environment).
+# If a wheel is unavailable for your Python/platform, use the official PyTorch CPU selector
+# and record the versions actually installed.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+diffusers==0.43.0
+safetensors==0.8.0
+accelerate
