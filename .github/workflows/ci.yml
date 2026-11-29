@@ -1,0 +1,38 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install light dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy Pillow cryptography ruff
+      - name: Lint
+        run: ruff check photoshield tests app.py validate_sd.py
+      - name: Core tests (no PyTorch needed)
+        run: python -m unittest tests.test_core tests.test_trust -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Web verifier matches Python (cross-check)
+        run: |
+          python -m tests.make_web_fixture "$RUNNER_TEMP/fx"
+          node tests/web_core_test.mjs "$RUNNER_TEMP/fx"

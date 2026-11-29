@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:;">
+<title>PhotoShield — Verifica un'immagine / Verify an image</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#14181f;--muted:#5b6472;--line:#d9dde4;--accent:#1f5eff;--ok:#0f7a3d;--okbg:#e6f6ec;--warn:#8a5a00;--warnbg:#fff4d6;--bad:#a3201a;--badbg:#fdeaea;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171d25;--text:#e8ecf2;--muted:#9aa5b5;--line:#2a323d;--accent:#6e9bff;--ok:#5fd18a;--okbg:#10301e;--warn:#f0c15a;--warnbg:#342a0c;--bad:#ff8f87;--badbg:#3a1614;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:1.6rem;margin:.2rem 0}h2{font-size:1.15rem;margin:1.6rem 0 .5rem}
+.motto{color:var(--muted);margin:0 0 1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+label{display:block;font-weight:600;margin:.8rem 0 .3rem}
+input[type=file],input[type=text]{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:8px 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:12px 18px;margin-top:14px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.note{color:var(--muted);font-size:.92rem}
+.priv{border-left:4px solid var(--accent)}
+#result{display:none}
+.verdict{border-radius:10px;padding:14px 16px;font-weight:600}
+.verdict.ok{background:var(--okbg);color:var(--ok)}.verdict.warn{background:var(--warnbg);color:var(--warn)}.verdict.bad{background:var(--badbg);color:var(--bad)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 0;font-size:.92rem}dt{color:var(--muted)}dd{margin:0;word-break:break-all}
+ul{padding-left:1.2rem}code{background:var(--bg);padding:1px 5px;border-radius:4px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>🛡️ PhotoShield</h1>
+    <p class="motto" data-i18n="motto"></p>
+  </div>
+  <button id="lang" type="button" aria-label="Language">EN / IT</button>
+</header>
+
+<p data-i18n="intro"></p>
+<div class="card priv"><strong data-i18n="privTitle"></strong> <span data-i18n="priv"></span></div>
+
+<div class="card">
+  <label for="img" data-i18n="lblImg"></label>
+  <input id="img" type="file" accept="image/*">
+  <label for="sig" data-i18n="lblSig"></label>
+  <input id="sig" type="file" accept=".json,application/json">
+  <label for="fp" data-i18n="lblFp"></label>
+  <input id="fp" type="text" autocomplete="off" spellcheck="false" placeholder="ec3c 2a3d 0613 cca3 3644 a87f bb8d cb59">
+  <p class="note" data-i18n="fpHelp"></p>
+  <button id="go" class="primary" type="button" disabled data-i18n="go"></button>
+</div>
+
+<div id="result" class="card" aria-live="polite">
+  <div id="verdict" class="verdict"></div>
+  <dl id="details"></dl>
+  <p class="note" id="caveat"></p>
+</div>
+
+<h2 data-i18n="howTitle"></h2>
+<div class="card">
+  <ul>
+    <li data-i18n="how1"></li><li data-i18n="how2"></li><li data-i18n="how3"></li>
+  </ul>
+</div>
+
+<h2 data-i18n="limTitle"></h2>
+<div class="card">
+  <ul>
+    <li data-i18n="lim1"></li><li data-i18n="lim2"></li><li data-i18n="lim3"></li><li data-i18n="lim4"></li>
+  </ul>
+</div>
+
+<p class="note"><span data-i18n="foot"></span> <a href="https://github.com/Giuricx/PhotoShield" rel="noopener">GitHub</a> · MIT</p>
+</main>
+
+<script>
+/*CORE-START*/
+const PSCore = (() => {
+  const BOX_EPS = 1e-6;
+
+  function axisMap(n, nd) {
+    const map = Array.from({ length: n }, () => []);
+    for (let j = 0; j < nd; j++) {
+      const a = j * n / nd, b = (j + 1) * n / nd;
+      for (let x = Math.floor(a); x < Math.ceil(b); x++) {
+        const ov = Math.min(b, x + 1) - Math.max(a, x);
+        if (ov > 0) map[x].push([j, ov / (b - a)]);
+      }
+    }
+    return map;
+  }
+
+  // dHash 256 bit con media per area: identico a photoshield/provenance.py::dhash_box_hex
+  function dhashRGBA(rgba, w, h, size = 16) {
+    const my = axisMap(h, size), mx = axisMap(w, size + 1), cols = size + 1;
+    const acc = Array.from({ length: size }, () => new Float64Array(w));
+    for (let y = 0; y < h; y++) {
+      const targets = my[y];
+      if (!targets.length) continue;
+      const base = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        const o = base + x * 4;
+        const L = (299 * rgba[o] + 587 * rgba[o + 1] + 114 * rgba[o + 2]) / 1000;
+        for (let k = 0; k < targets.length; k++) acc[targets[k][0]][x] += targets[k][1] * L;
+      }
+    }
+    const small = new Float64Array(size * cols);
+    for (let i = 0; i < size; i++) {
+      for (let x = 0; x < w; x++) {
+        const ts = mx[x], v = acc[i][x];
+        for (let k = 0; k < ts.length; k++) small[i * cols + ts[k][0]] += ts[k][1] * v;
+      }
+    }
+    const bytes = new Uint8Array((size * size) / 8);
+    let bit = 0;
+    for (let i = 0; i < size; i++) {
+      for (let j = 0; j < size; j++) {
+        if (small[i * cols + j + 1] > small[i * cols + j] + BOX_EPS) bytes[bit >> 3] |= 0x80 >> (bit & 7);
+        bit++;
+      }
+    }
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function hamming(hexA, hexB) {
+    let diff = 0;
+    const n = hexA.length;
+    for (let i = 0; i < n; i += 2) {
+      let v = parseInt(hexA.substr(i, 2), 16) ^ parseInt(hexB.substr(i, 2), 16);
+      while (v) { diff += v & 1; v >>= 1; }
+    }
+    return diff / (n * 4);
+  }
+
+  const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+  async function sha256hex(bytes) { return hex(await crypto.subtle.digest("SHA-256", bytes)); }
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64), out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function pemToDer(pem) {
+    return b64ToBytes(pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, ""));
+  }
+
+  async function verifySigned(signed) {
+    try {
+      if (!signed || !signed.payload_json || !signed.signature || !signed.public_key_pem) throw new Error("formato");
+      const der = pemToDer(signed.public_key_pem);
+      if (der.length !== 44) throw new Error("chiave non Ed25519");
+      let key;
+      try {
+        key = await crypto.subtle.importKey("spki", der, { name: "Ed25519" }, false, ["verify"]);
+      } catch (e) {
+        return { valid: false, unsupported: true };
+      }
+      const ok = await crypto.subtle.verify({ name: "Ed25519" }, key, b64ToBytes(signed.signature),
+        new TextEncoder().encode(signed.payload_json));
+      if (!ok) return { valid: false };
+      const payload = JSON.parse(signed.payload_json);
+      const fp = (await sha256hex(der.slice(12))).slice(0, 32);
+      if (fp !== payload.key_fingerprint) return { valid: false };
+      return { valid: true, fingerprint: fp, handle: payload.handle || "", signedUtc: payload.signed_utc, payload };
+    } catch (e) {
+      return { valid: false };
+    }
+  }
+
+  const prettyFp = (fp) => fp.replace(/(.{4})/g, "$1 ").trim();
+
+  // Stessa logica di photoshield/trust.py::check
+  async function check(img, fileBytes, signed, expectedFp) {
+    const sig = await verifySigned(signed);
+    if (!sig.valid) return { status: sig.unsupported ? "unsupported" : "badsig", sig };
+    const m = sig.payload.manifest;
+    if (!m || !m.dhash_box_original) return { status: "oldmanifest", sig };
+    const h = dhashRGBA(img.data, img.w, img.h);
+    const dOrig = hamming(h, m.dhash_box_original), dProt = hamming(h, m.dhash_box_protected);
+    const exact = (await sha256hex(fileBytes)) === m.sha256_protected_png;
+    let keyMatch = null;
+    if (expectedFp) keyMatch = sig.fingerprint === expectedFp.replace(/\s+/g, "").toLowerCase();
+    const matches = exact || dOrig <= 0.10 || dProt <= 0.10;
+    let status;
+    if (keyMatch === false) status = "wrongkey";
+    else if (matches) status = keyMatch === true ? "okofficial" : "ok";
+    else status = "nomatch";
+    return { status, sig, dOrig, dProt, exact, keyMatch, sha: await sha256hex(fileBytes) };
+  }
+
+  return { dhashRGBA, hamming, sha256hex, verifySigned, check, prettyFp };
+})();
+/*CORE-END*/
+
+const T = {
+  it: {
+    motto: "Protect the creator. Protect the image.",
+    intro: "Controlla se un'immagine corrisponde a un originale firmato dal suo autore. Serve l'immagine sospetta e il file .json firmato che l'autore ha pubblicato.",
+    privTitle: "Privacy:", priv: "tutto avviene nel tuo browser. Nessuna immagine e nessun file viene caricato o inviato a nessuno.",
+    lblImg: "1. Immagine da controllare", lblSig: "2. File firmato dell'autore (.json)", lblFp: "3. Fingerprint ufficiale dell'autore (consigliato)",
+    fpHelp: "Copialo dal sito o dal profilo ufficiale della persona, non dal messaggio che ti ha mandato l'immagine. È questo che lega la firma alla persona vera.",
+    go: "Verifica", working: "Controllo in corso…",
+    howTitle: "Come funziona",
+    how1: "L'autore firma con una chiave privata che solo lui possiede; la firma si controlla con la chiave pubblica contenuta nel file.",
+    how2: "Se anche un solo carattere del file firmato viene alterato, la firma non è più valida.",
+    how3: "L'immagine viene confrontata con l'originale tramite un'impronta che resiste a ridimensionamenti e ricompressioni.",
+    limTitle: "Cosa NON dimostra",
+    lim1: "Un'immagine senza firma non è per forza falsa: significa solo che questa firma non la copre.",
+    lim2: "Chiunque può firmare la foto di un altro con una propria chiave: controlla sempre che il fingerprint sia quello ufficiale della persona.",
+    lim3: "Foto molto modificate possono non corrispondere. Il risultato è indicativo, non una prova legale.",
+    lim4: "Se hai subito un falso, guarda la guida nel progetto (docs/TRUST.md): segnalazioni, StopNCII, Polizia Postale.",
+    foot: "Progetto open source gratuito:",
+    okofficial: "L'immagine corrisponde a un originale firmato dalla chiave ufficiale che hai indicato.",
+    ok: "L'immagine corrisponde a un originale firmato dalla chiave {fp}. Verifica che questa sia davvero la chiave ufficiale della persona.",
+    nomatch: "L'immagine NON corrisponde a nessuna foto di questo file firmato. Non prova che sia falsa, ma questa firma non la verifica.",
+    wrongkey: "ATTENZIONE: la firma è valida, ma NON è della chiave ufficiale che hai indicato. Non fidarti.",
+    badsig: "FIRMA NON VALIDA: il file è stato alterato o non è un file firmato PhotoShield. Non fidarti.",
+    unsupported: "Questo browser non supporta le firme Ed25519. Aggiorna il browser (Chrome, Edge, Firefox o Safari recenti).",
+    oldmanifest: "Questo file firmato è stato creato con una versione precedente di PhotoShield. Chiedi all'autore di rigenerarlo, oppure usa lo strumento da riga di comando.",
+    errImg: "Non riesco a leggere l'immagine (formato non supportato o troppo grande per il browser). Prova a ridimensionarla: il controllo non cambia.",
+    errJson: "Il file firmato non è un JSON valido.",
+    caveat: "Verifica indicativa; non è una prova legale.",
+    dSig: "Firma", dFp: "Fingerprint chiave", dHandle: "Nome indicato", dDate: "Firmato il (UTC)", dDist: "Distanza dall'originale", dSha: "SHA-256 del file", sigOk: "valida", yes: "sì", no: "no"
+  },
+  en: {
+    motto: "Protect the creator. Protect the image.",
+    intro: "Check whether an image matches an original signed by its author. You need the suspect image and the signed .json file the author published.",
+    privTitle: "Privacy:", priv: "everything happens in your browser. No image or file is uploaded or sent to anyone.",
+    lblImg: "1. Image to check", lblSig: "2. Author's signed file (.json)", lblFp: "3. Author's official fingerprint (recommended)",
+    fpHelp: "Copy it from the person's official website or profile, not from the message that sent you the image. This is what ties the signature to the real person.",
+    go: "Verify", working: "Checking…",
+    howTitle: "How it works",
+    how1: "The author signs with a private key only they hold; the signature is checked with the public key inside the file.",
+    how2: "If even one character of the signed file is altered, the signature becomes invalid.",
+    how3: "The image is compared to the original with a fingerprint that survives resizing and recompression.",
+    limTitle: "What it does NOT prove",
+    lim1: "An unsigned image is not necessarily fake: it only means this signature does not cover it.",
+    lim2: "Anyone can sign someone else's photo with their own key: always check the fingerprint is the person's official one.",
+    lim3: "Heavily edited photos may not match. The result is indicative, not legal proof.",
+    lim4: "If you are a victim of a fake, see the guide in the project (docs/TRUST.md): reporting, StopNCII, police.",
+    foot: "Free open-source project:",
+    okofficial: "The image matches an original signed by the official key you provided.",
+    ok: "The image matches an original signed by key {fp}. Make sure this is really the person's official key.",
+    nomatch: "The image does NOT match any photo in this signed file. It does not prove it is fake, but this signature does not verify it.",
+    wrongkey: "WARNING: the signature is valid, but it is NOT from the official key you provided. Do not trust it.",
+    badsig: "INVALID SIGNATURE: the file was altered or is not a PhotoShield signed file. Do not trust it.",
+    unsupported: "This browser does not support Ed25519 signatures. Update to a recent Chrome, Edge, Firefox or Safari.",
+    oldmanifest: "This signed file was made with an earlier PhotoShield version. Ask the author to regenerate it, or use the command-line tool.",
+    errImg: "I cannot read the image (unsupported format or too large for the browser). Try resizing it: the check does not change.",
+    errJson: "The signed file is not valid JSON.",
+    caveat: "Indicative check; not legal proof.",
+    dSig: "Signature", dFp: "Key fingerprint", dHandle: "Stated name", dDate: "Signed on (UTC)", dDist: "Distance from original", dSha: "File SHA-256", sigOk: "valid", yes: "yes", no: "no"
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+let lang = (navigator.language || "it").toLowerCase().startsWith("it") ? "it" : "en";
+const t = (k) => T[lang][k];
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+}
+
+async function imageToRGBA(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const w = bmp.width, h = bmp.height;
+  if (w * h > 100e6) throw new Error("too large");
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  if (bmp.close) bmp.close();
+  return { data, w, h };
+}
+
+function show(kind, text, rows) {
+  const box = $("result"), v = $("verdict"), d = $("details");
+  box.style.display = "block";
+  v.className = "verdict " + kind;
+  v.textContent = text;
+  d.replaceChildren();
+  (rows || []).forEach(([k, val]) => {
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = k; dd.textContent = val;
+    d.append(dt, dd);
+  });
+  $("caveat").textContent = t("caveat");
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function refresh() { $("go").disabled = !($("img").files[0] && $("sig").files[0]); }
+
+async function run() {
+  const btn = $("go");
+  btn.disabled = true; btn.textContent = t("working");
+  try {
+    let signed;
+    try { signed = JSON.parse(await $("sig").files[0].text()); } catch (e) { show("bad", t("errJson")); return; }
+    let img;
+    const file = $("img").files[0];
+    try { img = await imageToRGBA(file); } catch (e) { show("warn", t("errImg")); return; }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const r = await PSCore.check(img, bytes, signed, $("fp").value.trim());
+    const kinds = { okofficial: "ok", ok: "ok", nomatch: "warn", wrongkey: "bad", badsig: "bad", unsupported: "warn", oldmanifest: "warn" };
+    let text = t(r.status);
+    if (r.sig && r.sig.fingerprint) text = text.replace("{fp}", PSCore.prettyFp(r.sig.fingerprint));
+    const rows = [];
+    if (r.sig && r.sig.valid) {
+      rows.push([t("dSig"), t("sigOk")], [t("dFp"), PSCore.prettyFp(r.sig.fingerprint)]);
+      if (r.sig.handle) rows.push([t("dHandle"), r.sig.handle]);
+      rows.push([t("dDate"), r.sig.signedUtc]);
+    }
+    if (r.dOrig !== undefined) {
+      rows.push([t("dDist"), (Math.min(r.dOrig, r.dProt) * 100).toFixed(1) + " %"], [t("dSha"), r.sha]);
+    }
+    show(kinds[r.status] || "warn", text, rows);
+  } finally {
+    btn.textContent = t("go"); refresh();
+  }
+}
+
+$("img").addEventListener("change", refresh);
+$("sig").addEventListener("change", refresh);
+$("go").addEventListener("click", run);
+$("lang").addEventListener("click", () => { lang = lang === "it" ? "en" : "it"; applyLang(); });
+applyLang(); refresh();
+</script>
+</body>
+</html>
