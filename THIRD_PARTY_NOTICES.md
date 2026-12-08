@@ -41,6 +41,13 @@ served by Google Fonts:
 - **Inter** — https://fonts.google.com/specimen/Inter
 - **JetBrains Mono** — https://fonts.google.com/specimen/JetBrains+Mono
 
+## HEIC/HEIF support
+
+Optional decoding of iPhone HEIC photos uses `pillow-heif` (BSD-3-Clause) and its bundled
+`libheif` (LGPL-3.0), installed from PyPI through `requirements.txt`. No third-party code is
+copied into this repository. Because a HEIC container cannot be rewritten without decoding the
+image, HEIC photos are re-encoded at quality 90 and the sanitizer report says so.
+
 ## Runtime dependencies and models
 
 PhotoShield uses PyTorch, Diffusers, Safetensors, NumPy, Pillow, Streamlit, FastAPI, Uvicorn,

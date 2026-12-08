@@ -24,7 +24,7 @@ jobs:
       - name: Install light dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install numpy Pillow cryptography ruff
+          python -m pip install numpy Pillow pillow-heif cryptography ruff
       - name: Lint
         run: ruff check photoshield tests app.py validate_sd.py
       - name: Core tests (no PyTorch needed)

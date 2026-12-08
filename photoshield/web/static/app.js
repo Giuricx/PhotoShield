@@ -30,6 +30,7 @@
     publicPem: null,
     fingerprint: null,
     verify: null,
+    clean: null,
     objectUrls: [],
     busy: false,
   };
@@ -704,6 +705,131 @@
   });
   $("#dlRegJson").addEventListener("click", () => {
     if (state.registryJson) downloadBlob("fingerprint.json", state.registryJson);
+  });
+
+  /* ---------------------------------------------------------------- clean */
+  const cleanInput = $("#cleanFile");
+  const cleanPreview = $("#cleanPreview");
+  const cleanPreviewImg = $("#cleanPreviewImg");
+  const cleanBtn = $("#cleanBtn");
+  let cleanPreviewUrl = null;
+
+  const CLEAN_LABELS = {
+    gps: "Posizione GPS",
+    device: "Dispositivo",
+    dates: "Date di scatto",
+    software: "Software",
+    author: "Autore e copyright",
+    description: "Descrizione e commenti",
+    xmp: "Metadati XMP",
+    iptc: "Metadati IPTC",
+    icc: "Profilo colore",
+    comment: "Commento o testo",
+    thumbnail: "Miniatura EXIF",
+  };
+
+  function cleanDetail(key, report) {
+    const found = report.found || {};
+    if (key === "gps") return "coordinate e altitudine";
+    if (key === "device") {
+      return [found.make, found.model, found.lens].filter(Boolean).join(" ") || "marca, modello, seriale";
+    }
+    if (key === "dates") return found.datetime_original || found.datetime || found.datetime_digitized || "data e ora";
+    if (key === "software") return found.software || "software";
+    if (key === "author") return found.artist || found.copyright || "autore";
+    if (key === "description") return found.description || found.user_comment || "testo";
+    return "rimosso";
+  }
+
+  function setCleanFile(file) {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|heic|heif)$/.test(file.type)) {
+      toast("Formato non supportato: usa JPG, PNG, WEBP o HEIC.", true);
+      return;
+    }
+    if (file.size > (state.meta?.limits?.upload_mb || 32) * 1024 * 1024) {
+      toast("File troppo grande per questa sessione.", true);
+      return;
+    }
+    if (cleanPreviewUrl) URL.revokeObjectURL(cleanPreviewUrl);
+    cleanPreviewUrl = URL.createObjectURL(file);
+    cleanPreviewImg.src = cleanPreviewUrl;
+    $("#cleanName").textContent = file.name;
+    $("#cleanSize").textContent = fmtBytes(file.size);
+    cleanPreview.hidden = false;
+    cleanBtn.disabled = false;
+    $("#cleanResult").hidden = true;
+    state.clean = null;
+  }
+
+  cleanInput.addEventListener("change", () => setCleanFile(cleanInput.files[0]));
+  $("#cleanChange").addEventListener("click", () => cleanInput.click());
+
+  function renderClean(report, blob, name) {
+    const removed = report.removed || [];
+    const box = $("#cleanResult");
+    box.className = "verdict ok";
+    box.hidden = false;
+    $("#cleanLabel").textContent = removed.length
+      ? "esito / metadati rimossi"
+      : "esito / nessun metadato personale";
+    $("#cleanText").textContent = removed.length
+      ? `${removed.length} categorie rimosse · ${report.format}`
+      : `Il file era già pulito · ${report.format}`;
+    const rows = [
+      ["Da", fmtBytes(report.bytes_in)],
+      ["A", fmtBytes(report.bytes_out)],
+      ["Dimensioni", `${report.width} × ${report.height}`],
+    ];
+    if (report.orientation_applied) rows.push(["Orientamento", "foto raddrizzata secondo l'EXIF"]);
+    if (report.reencoded) {
+      rows.push(["Ricodifica", report.format === "HEIC"
+        ? "HEIC ricodificato a qualità 90"
+        : "ricodificata dopo la rotazione"]);
+    }
+    removed.forEach((key) => rows.push([CLEAN_LABELS[key] || key, cleanDetail(key, report)]));
+    const dl = $("#cleanRows");
+    dl.replaceChildren();
+    rows.forEach(([key, value]) => {
+      const dt = document.createElement("dt");
+      dt.textContent = key;
+      const dd = document.createElement("dd");
+      dd.textContent = value;
+      dl.append(dt, dd);
+    });
+    state.clean = { blob, report, name };
+    $("#cleanDownload").hidden = false;
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  cleanBtn.addEventListener("click", async () => {
+    const file = cleanInput.files[0];
+    if (!file) return;
+    cleanBtn.disabled = true;
+    cleanBtn.querySelector("span:first-child").textContent = "Pulisco…";
+    try {
+      const form = new FormData();
+      form.append("image", file);
+      const response = await api("/api/sanitize", { method: "POST", body: form });
+      const blob = await response.blob();
+      let report = {};
+      try {
+        report = JSON.parse(response.headers.get("X-PhotoShield-Report") || "{}");
+      } catch (_) { /* report assente: si mostra comunque il download */ }
+      const stem = file.name.replace(/\.[^.]+$/, "") || "foto";
+      const ext = { JPEG: ".jpg", PNG: ".png", WEBP: ".webp", HEIC: ".heic" }[report.format] || "";
+      renderClean(report, blob, `${stem}-pulita${ext}`);
+      toast("Metadati rimossi. La foto è pronta da scaricare.");
+    } catch (error) {
+      fail(error);
+    } finally {
+      cleanBtn.disabled = false;
+      cleanBtn.querySelector("span:first-child").textContent = "Rimuovi i metadati";
+    }
+  });
+
+  $("#cleanDownload").addEventListener("click", () => {
+    if (state.clean) downloadBlob(state.clean.name, state.clean.blob);
   });
 
   /* ---------------------------------------------------------------- boot */

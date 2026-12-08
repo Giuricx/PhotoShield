@@ -23,6 +23,7 @@
     <button type="button" class="nav-item is-active" data-panel="protect"><span>01</span> Proteggi</button>
     <button type="button" class="nav-item" data-panel="verify"><span>02</span> Verifica</button>
     <button type="button" class="nav-item" data-panel="sign"><span>03</span> Firma</button>
+    <button type="button" class="nav-item" data-panel="clean"><span>04</span> Pulisci</button>
   </nav>
   <p class="status" id="status"><span class="dot" id="engineDot"></span><span id="engineLabel">controllo…</span></p>
 </header>
@@ -317,6 +318,64 @@
           </div>
         </div>
       </article>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------ 04 PULISCI -->
+  <section class="panel" id="panel-clean" data-panel="clean" hidden>
+    <div class="panel-head">
+      <p class="kicker"><span>04</span> Privacy</p>
+      <h1>Togli i metadati,<br><em>tieni la foto.</em></h1>
+      <p class="lede">GPS, modello del telefono, date, seriale, software, XMP e miniatura: cancellati dal file. I pixel restano quelli che hai scattato — l'unica modifica possibile è la rotazione indicata dall'EXIF, così la foto resta dritta.</p>
+    </div>
+
+    <div class="split">
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2>Pulisci una foto</h2>
+          <p class="mono muted">JPG · PNG · WEBP · HEIC — nessun upload</p>
+        </div>
+
+        <label class="drop" id="cleanDrop" for="cleanFile">
+          <input class="sr-only" type="file" id="cleanFile" accept="image/png,image/jpeg,image/webp,image/heic,image/heif">
+          <span class="drop-plus" aria-hidden="true">+</span>
+          <span class="drop-title">Trascina una foto</span>
+          <span class="drop-sub mono">oppure clicca per sceglierla</span>
+        </label>
+
+        <div class="preview" id="cleanPreview" hidden>
+          <img id="cleanPreviewImg" alt="Anteprima della foto scelta">
+          <div class="preview-meta">
+            <p class="mono" id="cleanName"></p>
+            <p class="mono muted" id="cleanSize"></p>
+          </div>
+          <button class="linkbtn" id="cleanChange" type="button">cambia</button>
+        </div>
+
+        <button class="primary" id="cleanBtn" type="button" disabled>
+          <span>Rimuovi i metadati</span><span class="arrow" aria-hidden="true">→</span>
+        </button>
+        <p class="fineprint"><span aria-hidden="true">◉</span> Il file viene ripulito in memoria su questo computer. Nessun account, nessun server remoto.</p>
+
+        <div class="verdict" id="cleanResult" hidden aria-live="polite">
+          <p class="verdict-label mono" id="cleanLabel"></p>
+          <p class="verdict-text" id="cleanText"></p>
+          <dl class="verdict-rows" id="cleanRows"></dl>
+          <button class="ghost" id="cleanDownload" type="button">Scarica la foto pulita</button>
+        </div>
+      </div>
+
+      <aside class="sheet-aside">
+        <p class="aside-title">Cosa viene rimosso</p>
+        <dl class="facts">
+          <div><dt>GPS</dt><dd>Coordinate e altitudine: dove hai scattato.</dd></div>
+          <div><dt>Telefono</dt><dd>Marca, modello, obiettivo e numero di serie.</dd></div>
+          <div><dt>Date</dt><dd>Data e ora di scatto, modifica e digitalizzazione.</dd></div>
+          <div><dt>Extra</dt><dd>Software, autore, copyright, commenti, XMP/IPTC, miniatura e profilo colore.</dd></div>
+        </dl>
+        <p class="note note-coral"><b>I pixel restano.</b> JPEG, PNG e WEBP vengono ripuliti a livello di contenitore, senza ricomprimere l'immagine. HEIC (iPhone) non permette la stessa operazione: viene ricodificato a qualità 90 e il report lo dichiara. Se l'EXIF impone una rotazione, viene applicata ai pixel prima di eliminarlo.</p>
+        <p class="note">Il report mostra cosa è stato trovato, ma non le coordinate GPS: non vengono mai riscritte nella pagina. Il profilo colore viene rimosso: su foto wide-gamut i colori possono cambiare leggermente.</p>
+      </aside>
     </div>
   </section>
 </main>

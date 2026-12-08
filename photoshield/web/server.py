@@ -29,9 +29,11 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
+from starlette.concurrency import run_in_threadpool
 
 from .. import __version__
 from .. import provenance as pv
+from .. import sanitize as sn
 from .. import trust
 
 STATIC = Path(__file__).parent / "static"
@@ -338,6 +340,32 @@ def create_app(token: str | None = None, allowed_hosts=(), preview: bool = False
         if not path.exists():
             raise HTTPException(404, "File non più disponibile.")
         return FileResponse(path, media_type=media, filename=filename)
+
+    # ---------------------------------------------------------------- sanitize
+    @app.post("/api/sanitize")
+    async def sanitize_photo(image: UploadFile = File(...)):
+        data = await read_limited(image)
+        try:
+            # HEIC richiede una ricodifica: fuori dal loop async, come i job di protezione.
+            result = await run_in_threadpool(sn.sanitize_bytes, data)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(image.filename or "foto").stem).strip("._-")
+        filename = f"{(stem or 'foto')[:60]}-pulita{sn.EXTENSIONS[result.format]}"
+        report = json.dumps(result.report, ensure_ascii=True, separators=(",", ":"))
+        if len(report.encode("ascii")) > 6000:  # header HTTP: si tiene solo l'essenziale
+            keep = ("format", "width", "height", "bytes_in", "bytes_out", "orientation_applied",
+                    "reencoded", "removed")
+            report = json.dumps({key: result.report[key] for key in keep},
+                                ensure_ascii=True, separators=(",", ":"))
+        return Response(
+            result.data,
+            media_type=sn.MEDIA_TYPES[result.format],
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-PhotoShield-Report": report,
+            },
+        )
 
     # ---------------------------------------------------------------- verify
     @app.post("/api/verify")

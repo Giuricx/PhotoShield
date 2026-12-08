@@ -14,6 +14,7 @@ from PIL import Image
 
 from photoshield import provenance as pv
 from photoshield import trust
+from photoshield.sanitize import HEIC_AVAILABLE
 from photoshield.web.server import create_app
 
 TOKEN = "token-di-test"
@@ -182,6 +183,52 @@ class WebApp(unittest.TestCase):
         normal = TestClient(self.app, base_url="http://127.0.0.1").get("/")
         self.assertNotIn("photoshield-token", normal.text)
         self.assertEqual(normal.headers["x-frame-options"], "DENY")
+
+    def test_sanitize_strips_metadata_and_requires_token(self):
+        image = Image.new("RGB", (48, 32), (90, 140, 200))
+        exif = Image.Exif()
+        exif[271] = "TestPhone"
+        exif[272] = "Model X"
+        exif[306] = "2024:05:01 10:00:00"
+        buf = io.BytesIO()
+        image.save(buf, "JPEG", quality=90, exif=exif.tobytes())
+        data = buf.getvalue()
+
+        r = self.client.post("/api/sanitize", files={"image": ("foto.jpg", data, "image/jpeg")},
+                             headers=self.auth)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.headers["content-type"], "image/jpeg")
+        self.assertIn('filename="foto-pulita.jpg"', r.headers["content-disposition"])
+        report = json.loads(r.headers["x-photoshield-report"])
+        self.assertIn("device", report["removed"])
+        self.assertEqual(report["found"]["model"], "Model X")
+        self.assertNotIn(b"Exif\x00\x00", r.content)
+        self.assertNotIn(b"TestPhone", r.content)
+
+        missing = self.client.post("/api/sanitize", files={"image": ("foto.jpg", data, "image/jpeg")})
+        self.assertEqual(missing.status_code, 401)
+
+        broken = self.client.post("/api/sanitize", files={"image": ("foto.txt", b"nope", "text/plain")},
+                                  headers=self.auth)
+        self.assertEqual(broken.status_code, 422)
+
+    @unittest.skipUnless(HEIC_AVAILABLE, "pillow-heif non installato")
+    def test_sanitize_accepts_heic(self):
+        exif = Image.Exif()
+        exif[271] = "Apple"
+        exif[272] = "iPhone 15"
+        buf = io.BytesIO()
+        Image.new("RGB", (32, 24), (10, 80, 140)).save(buf, "HEIF", quality=90, exif=exif.tobytes())
+
+        r = self.client.post("/api/sanitize", files={"image": ("IMG_0001.HEIC", buf.getvalue(), "image/heic")},
+                             headers=self.auth)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.headers["content-type"], "image/heic")
+        self.assertIn('filename="IMG_0001-pulita.heic"', r.headers["content-disposition"])
+        report = json.loads(r.headers["x-photoshield-report"])
+        self.assertEqual(report["format"], "HEIC")
+        self.assertIn("device", report["removed"])
+        self.assertNotIn(b"Exif", r.content)
 
     def test_protect_validates_inputs_and_never_starts_a_job(self):
         files = {"image": ("foto.png", self.data, "image/png")}

@@ -61,6 +61,11 @@ The page has three sections:
    the CLI; the evidence-pack ZIP never contains the suspect image.
 3. **Firma** — Ed25519 key generation in memory, manifest signing, OpenTimestamps hook and the static
    registry page (`index.html` + `fingerprint.json`).
+4. **Pulisci** — metadata sanitizer for JPG/PNG/WEBP/HEIC: removes EXIF (GPS, phone make/model, dates, serial,
+   software, author), XMP, IPTC, comments, PNG text, EXIF thumbnail and ICC profile. JPG/PNG/WEBP containers
+   are rewritten without recompressing the pixels (the Adobe APP14 colour marker of CMYK JPEGs is kept, and so
+   is any EXIF orientation applied to the pixels). HEIC cannot be rewritten in place: it is re-encoded at
+   quality 90 and the report says so. The page shows what was found and never echoes GPS coordinates.
 
 Options: `--port`, `--no-browser`. `--preview` is only for a hosted demo: it puts the token in the page
 (never use it on a personal machine). The older Streamlit app remains available with
