@@ -14,7 +14,11 @@
 2. **Settings → Pages:** Source = *Deploy from a branch*, Branch = `main`, folder = `/docs`.
 3. **Settings → Code security:** enable *Private vulnerability reporting*.
 4. **Settings → General:** enable Issues; add collaborators under *Collaborators* if you want.
-5. Create a **Release** `v0.6.0` once the first real validation results are in `docs/EXPERIMENT_LOG.md`.
+5. Create a **Release** `v0.8.0` once the first real validation results are in `docs/EXPERIMENT_LOG.md`
+   (phase 1 must show PASS, not just a working engine).
+6. **Registry:** run `python -m photoshield.trust publish --handle <name> --out sito` and host the two
+   generated files on your own site (or a second Pages branch). The repository Pages site stays the
+   verifier; the registry page belongs to the person publishing it.
 
 ## Before every push
 `git status` (only code, no photos/keys) and `git log --format='%an %ae'` (noreply email).

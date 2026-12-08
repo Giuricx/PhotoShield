@@ -3,3 +3,6 @@ numpy==2.5.5
 Pillow==13.0.0
 streamlit==1.67.0
 cryptography>=42
+fastapi==0.165.0
+uvicorn==0.55.0
+python-multipart==0.0.34

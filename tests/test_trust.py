@@ -5,6 +5,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -66,6 +67,36 @@ class Trust(unittest.TestCase):
         self.assertIn("NON corrisponde", other["verdict"])
         wrong = trust.check(self.data, self.signed, "f" * 32)
         self.assertIn("NON è della chiave ufficiale", wrong["verdict"])
+
+    def test_new_keypair_publishes_registry(self):
+        pem, pub, fp = trust.new_keypair("passphrase-di-test")
+        self.assertEqual(len(fp), 32)
+        out = self.dir / "sito"
+        r = trust.publish_registry(out, '<script>alert(1)</script>', pub)
+        self.assertEqual(r["fingerprint"], fp)
+        meta = json.loads((out / "fingerprint.json").read_text(encoding="utf-8"))
+        self.assertEqual(meta["fingerprint"], fp)
+        self.assertEqual(meta["handle"], '<script>alert(1)</script>')
+        page = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn(trust.pretty_fingerprint(fp), page)
+        self.assertNotIn("<script>alert(1)</script>", page)     # handle escapato
+        self.assertNotIn("PRIVATE KEY", page)
+        self.assertNotIn(pem.decode("ascii"), page)
+
+    def test_registry_requires_ed25519(self):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        other = rsa.generate_private_key(public_exponent=65537, key_size=2048).public_key()
+        pem = other.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        with self.assertRaises(ValueError):
+            trust.registry_json("x", pem)
+
+    def test_ots_without_binary_is_a_hint(self):
+        with mock.patch.object(trust.shutil, "which", return_value=None):
+            r = trust.ots_stamp(Path("qualcosa.json"))
+        self.assertFalse(r["ok"])
+        self.assertIn("OpenTimestamps", r["reason"])
+        self.assertIn("ots stamp", r["command"])
 
     def test_evidence_pack_has_no_suspect_image(self):
         out = self.dir / "prove.zip"

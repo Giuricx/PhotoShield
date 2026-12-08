@@ -20,8 +20,20 @@ python -m photoshield.trust keygen --out keys                      # una sola vo
 python -m photoshield.trust sign foto_photoshield.json --handle IlTuoNome
 python -m photoshield.trust verify sospetta.jpg foto_photoshield_signed.json --fingerprint "ec3c 2a3d ..."
 python -m photoshield.trust evidence sospetta.jpg foto_photoshield_signed.json --out pacchetto_prove.zip
+python -m photoshield.trust publish --handle IlTuoNome --out sito  # index.html + fingerprint.json
+python -m photoshield.trust stamp foto_photoshield_signed.json     # data certa, se `ots` è installato
 ```
-Per una **data certa** aggiungi un timestamp esterno gratuito al manifest firmato (OpenTimestamps: `ots stamp`).
+Le stesse operazioni di firma e creazione del registro sono nella scheda **Firma** dell'app Streamlit:
+la chiave privata resta in memoria, non viene mai inviata da nessuna parte.
+Per una **data certa** aggiungi un timestamp esterno gratuito al manifest firmato (OpenTimestamps:
+`pip install opentimestamps-client`, poi `ots stamp` — il comando `trust stamp` lo esegue se lo trova).
+
+## Pagina pubblica (registro)
+`publish` scrive due file da caricare sul tuo sito (o GitHub Pages, o qualunque spazio statico):
+`fingerprint.json` (leggibile da programma) e `index.html` (leggibile da una persona).
+Metti il link in bio/profilo: è questo che lega la chiave alla persona vera, perché chi verifica
+confronta il fingerprint del file firmato con quello pubblicato da te, non con quello che arriva
+insieme all'immagine. Non serve alcun server: sono file statici.
 
 ## Cosa prova e cosa NO
 - Prova: "questo file corrisponde a un originale firmato da questa chiave, in questa data".
@@ -57,5 +69,6 @@ Per una **data certa** aggiungi un timestamp esterno gratuito al manifest firmat
 - Fingerprint = primi 32 caratteri esadecimali dello SHA-256 della chiave pubblica.
 
 ## Limiti di questa versione
-CLI, modulo Python e verificatore web funzionanti e testati. La firma si fa da CLI (nel browser si verifica soltanto, per
-non gestire chiavi private in una pagina web). Manca un registro pubblico online. Nessuna garanzia contro nessun modello di AI.
+CLI, modulo Python, scheda "Firma" dell'app e verificatore web funzionanti e testati. Nel browser si verifica soltanto
+(le chiavi private non si gestiscono in una pagina web). Il registro è una pagina statica che pubblichi tu: non esiste
+un registro centrale, ed è voluto — ognuno è la fonte della propria chiave. Nessuna garanzia contro nessun modello di AI.

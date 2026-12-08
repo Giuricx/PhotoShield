@@ -33,4 +33,6 @@ foto/
 risultati*/
 _t.jpg
 keys/
+*.pem
+*.key
 *private*.pem

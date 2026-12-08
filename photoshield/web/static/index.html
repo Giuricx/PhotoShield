@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>PhotoShield — proteggi la foto, prova l'originale</title>
+<meta name="description" content="PhotoShield: protezione sperimentale delle immagini, firme Ed25519 e verifica locale. Tutto sul tuo computer.">
+<link rel="stylesheet" href="/static/fonts.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Vai al contenuto</a>
+
+<header class="masthead">
+  <a class="brand" href="/" aria-label="PhotoShield">
+    <span class="brand-mark" aria-hidden="true">PS</span>
+    <span class="brand-name">PhotoShield</span>
+  </a>
+  <p class="motto">Protect the creator<br>Protect the image</p>
+  <nav class="nav" aria-label="Sezioni">
+    <button type="button" class="nav-item is-active" data-panel="protect"><span>01</span> Proteggi</button>
+    <button type="button" class="nav-item" data-panel="verify"><span>02</span> Verifica</button>
+    <button type="button" class="nav-item" data-panel="sign"><span>03</span> Firma</button>
+  </nav>
+  <p class="status" id="status"><span class="dot" id="engineDot"></span><span id="engineLabel">controllo…</span></p>
+</header>
+
+<main id="main">
+
+  <!-- ------------------------------------------------------------ 01 PROTEGGI -->
+  <section class="panel" id="panel-protect" data-panel="protect">
+    <div class="hero">
+      <div class="hero-main">
+        <p class="kicker"><span>01</span> Protezione sperimentale</p>
+        <h1>La tua foto.<br><em>La tua prova.</em></h1>
+        <p class="lede">Rendi più difficile l'editing con l'AI — e soprattutto dimostra che l'originale è tuo, con una firma che chiunque può controllare in dieci secondi.</p>
+        <ul class="specs">
+          <li><b>2–8<small>/255</small></b><span>budget della perturbazione</span></li>
+          <li><b>60–160</b><span>passi di ottimizzazione</span></li>
+          <li><b>Locale</b><span>CPU o GPU, nessun upload</span></li>
+        </ul>
+      </div>
+      <aside class="hero-aside">
+        <p class="aside-title">Come funziona</p>
+        <ol class="steps">
+          <li><span class="mono">01</span><div><b>Proteggi</b><p>Il motore sposta il latente dell'immagine, con un budget sulle basse frequenze che sopravvive al JPEG.</p></div></li>
+          <li><span class="mono">02</span><div><b>Firmi</b><p>Una chiave Ed25519 tua firma il manifest dell'originale. La chiave privata non esce da qui.</p></div></li>
+          <li><span class="mono">03</span><div><b>Pubblichi</b><p>Il fingerprint della chiave va sui tuoi canali ufficiali: è ciò che lega la firma alla persona.</p></div></li>
+        </ol>
+        <p class="note note-coral"><b>Limite, detto subito.</b> Nessuna protezione pixel è garantita contro un modello sconosciuto. La firma invece funziona oggi: rende verificabile il vero.</p>
+      </aside>
+    </div>
+
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Nuova protezione</h2>
+        <p class="mono muted">JPG · PNG · WEBP — max <span id="maxMb">32</span> MB</p>
+      </div>
+      <div class="sheet-grid">
+        <div class="sheet-form">
+          <label class="drop" id="drop" for="file">
+            <input class="sr-only" type="file" id="file" accept="image/png,image/jpeg,image/webp">
+            <span class="drop-plus" aria-hidden="true">+</span>
+            <span class="drop-title">Trascina una foto</span>
+            <span class="drop-sub mono">oppure clicca per sceglierla</span>
+          </label>
+
+          <div class="preview" id="preview" hidden>
+            <img id="previewImg" alt="Anteprima della foto scelta">
+            <div class="preview-meta">
+              <p class="mono" id="previewName"></p>
+              <p class="mono muted" id="previewSize"></p>
+            </div>
+            <button class="linkbtn" id="changeFile" type="button">cambia</button>
+          </div>
+
+          <fieldset class="field">
+            <legend class="field-label">Profilo <span class="mono">/ quanto si vede</span></legend>
+            <div class="profiles" id="profiles">
+              <label class="profile">
+                <input type="radio" name="profile" value="leggero">
+                <span class="p-name">Leggero</span>
+                <span class="p-eps mono">2/255</span>
+                <span class="p-desc">quasi invisibile</span>
+              </label>
+              <label class="profile">
+                <input type="radio" name="profile" value="bilanciato" checked>
+                <span class="p-name">Bilanciato</span>
+                <span class="p-eps mono">4/255</span>
+                <span class="p-desc">il compromesso</span>
+              </label>
+              <label class="profile">
+                <input type="radio" name="profile" value="forte">
+                <span class="p-name">Forte</span>
+                <span class="p-eps mono">8/255</span>
+                <span class="p-desc">più effetto, più visibile</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="row2">
+            <label class="field">
+              <span class="field-label">Risoluzione di lavoro</span>
+              <select id="side">
+                <option value="384">384 px — veloce</option>
+                <option value="512" selected>512 px — consigliata</option>
+                <option value="768">768 px</option>
+                <option value="1024">1024 px</option>
+                <option value="1536">1536 px</option>
+                <option value="piena">Piena — lenta su CPU</option>
+              </select>
+            </label>
+            <label class="switch">
+              <input type="checkbox" id="ensemble">
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-text"><b>Ensemble di encoder</b><small>SD 1.5 + SDXL · più lento, richiede RAM</small></span>
+            </label>
+          </div>
+
+          <div class="progress" id="progress" hidden>
+            <div class="bar"><i id="bar"></i></div>
+            <div class="progress-row mono"><span id="phase">In coda</span><span id="pct">0%</span></div>
+          </div>
+
+          <button class="primary" id="protectBtn" type="button" disabled>
+            <span>Proteggi la foto</span><span class="arrow" aria-hidden="true">→</span>
+          </button>
+          <p class="fineprint"><span aria-hidden="true">◉</span> L'immagine non lascia questo computer. Nessun account, nessun server remoto.</p>
+          <p class="alert" id="engineAlert" hidden></p>
+        </div>
+
+        <aside class="sheet-aside">
+          <p class="aside-title">Sulla scelta del profilo</p>
+          <dl class="facts">
+            <div><dt>Leggero</dt><dd>2/255 · 60 passi. Per pubblicare senza pensarci.</dd></div>
+            <div><dt>Bilanciato</dt><dd>4/255 · 100 passi. Il default: PSNR ~45 dB.</dd></div>
+            <div><dt>Forte</dt><dd>8/255 · 160 passi. Se il rumore non ti disturba.</dd></div>
+          </dl>
+          <p class="note">Il budget DCT concentra la perturbazione nelle frequenze basse: meno visibile del rumore uniforme e molto più resistente alla ricompressione JPEG.</p>
+          <p class="note note-coral" id="hint" hidden></p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------ 02 VERIFICA -->
+  <section class="panel" id="panel-verify" data-panel="verify" hidden>
+    <div class="panel-head">
+      <p class="kicker"><span>02</span> Trust Kit</p>
+      <h1>Da dove viene<br><em>questa immagine?</em></h1>
+      <p class="lede">Carica un'immagine e il file firmato dell'autore. Il controllo gira in locale, sul tuo computer: niente esce da qui.</p>
+    </div>
+
+    <div class="split">
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2>Verifica un'immagine</h2>
+          <p class="mono muted">indicativa · non è una prova legale</p>
+        </div>
+
+        <label class="slot">
+          <input class="sr-only" type="file" id="verifyImg" accept="image/png,image/jpeg,image/webp">
+          <span class="slot-num mono">01</span>
+          <span class="slot-title">Immagine sospetta</span>
+          <span class="slot-file mono" data-file>nessun file</span>
+          <span class="slot-action mono">scegli →</span>
+        </label>
+        <label class="slot">
+          <input class="sr-only" type="file" id="verifyManifest" accept=".json,application/json">
+          <span class="slot-num mono">02</span>
+          <span class="slot-title">File firmato dell'autore</span>
+          <span class="slot-file mono" data-file>nessun file</span>
+          <span class="slot-action mono">scegli →</span>
+        </label>
+
+        <label class="field">
+          <span class="field-label">Fingerprint ufficiale <span class="mono">/ consigliato</span></span>
+          <input class="text" id="verifyFp" type="text" autocomplete="off" spellcheck="false" placeholder="ec3c 2a3d 0613 cca3 3644 a87f bb8d cb59">
+          <span class="help">Copialo dal sito o dal profilo ufficiale della persona, non dal messaggio che ha inviato l'immagine. È questo che lega la firma alla persona vera.</span>
+        </label>
+
+        <button class="primary" id="verifyBtn" type="button" disabled>
+          <span>Verifica</span><span class="arrow" aria-hidden="true">→</span>
+        </button>
+
+        <div class="verdict" id="verifyResult" hidden aria-live="polite">
+          <p class="verdict-label mono" id="verdictLabel"></p>
+          <p class="verdict-text" id="verdictText"></p>
+          <dl class="verdict-rows" id="verdictRows"></dl>
+          <p class="note" id="verdictNote"></p>
+          <button class="ghost" id="evidenceBtn" type="button">Scarica il pacchetto prove (.zip)</button>
+          <p class="help" id="evidenceHelp">Contiene hash ed esito del controllo. Non contiene l'immagine sospetta, di proposito.</p>
+        </div>
+      </div>
+
+      <aside class="sheet-aside">
+        <p class="aside-title">Cosa prova, cosa no</p>
+        <ul class="checklist ok">
+          <li>Che il file <b>non è stato alterato</b> dopo la firma.</li>
+          <li>Che l'immagine <b>corrisponde</b> a un originale firmato da quella chiave.</li>
+          <li>La data dichiarata nella firma (con OpenTimestamps, una data certa).</li>
+        </ul>
+        <ul class="checklist no">
+          <li>Che un'immagine <b>senza firma sia falsa</b>: significa solo che quella firma non la copre.</li>
+          <li>Che la chiave appartenga davvero alla persona: serve il fingerprint ufficiale.</li>
+          <li>Che una foto molto modificata corrisponda: l'impronta è indicativa.</li>
+        </ul>
+        <p class="note">Chiunque può firmare la foto di un altro con la propria chiave: per questo il fingerprint pubblicato sui canali ufficiali conta più della firma.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------ 03 FIRMA -->
+  <section class="panel" id="panel-sign" data-panel="sign" hidden>
+    <div class="panel-head">
+      <p class="kicker"><span>03</span> Trust Kit</p>
+      <h1>Rendi provabile<br><em>il vero.</em></h1>
+      <p class="lede">La protezione pixel è sperimentale. La firma funziona oggi: chiave tua, fingerprint pubblico, verifica di chiunque — nel browser, senza installare niente.</p>
+    </div>
+
+    <div class="sign-grid">
+      <article class="card wide">
+        <header class="card-head">
+          <span class="card-letter">A</span>
+          <div><h2>Crea la tua chiave</h2><p class="mono muted">una volta sola · Ed25519</p></div>
+        </header>
+        <div class="card-body two">
+          <div>
+            <label class="field">
+              <span class="field-label">Passphrase <span class="mono">/ min 8 caratteri</span></span>
+              <input class="text" id="keyPass" type="password" autocomplete="new-password" placeholder="qualcosa che ricordi">
+            </label>
+            <label class="field">
+              <span class="field-label">Nome da mostrare</span>
+              <input class="text" id="keyHandle" type="text" autocomplete="off" placeholder="IlTuoNome">
+            </label>
+            <button class="primary small" id="keyBtn" type="button"><span>Crea chiave</span><span class="arrow" aria-hidden="true">→</span></button>
+            <p class="fineprint">La chiave privata è cifrata con la passphrase e ti viene consegnata una sola volta. Non viene salvata da nessuna parte.</p>
+          </div>
+          <div class="key-result" id="keyResult" hidden>
+            <p class="aside-title">Il tuo fingerprint pubblico</p>
+            <p class="fingerprint" id="keyFingerprint"></p>
+            <p class="help">Pubblicalo sui tuoi canali ufficiali. È ciò che permette a chiunque di distinguere la tua chiave da un'imitazione.</p>
+            <div class="btn-row">
+              <button class="ghost" id="dlPrivate" type="button">Chiave privata (.pem)</button>
+              <button class="ghost" id="dlPublic" type="button">Chiave pubblica (.pem)</button>
+            </div>
+            <p class="note note-coral"><b>Conservala.</b> Se perdi la chiave privata e la passphrase, perdi l'identità legata a quel fingerprint. Non condividerla e non caricarla su GitHub.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <span class="card-letter">B</span>
+          <div><h2>Firma un manifest</h2><p class="mono muted">la tua foto, la tua prova</p></div>
+        </header>
+        <div class="card-body">
+          <label class="check"><input type="checkbox" id="useLastManifest"> Usa il manifest dell'ultima protezione</label>
+          <label class="slot compact">
+            <input class="sr-only" type="file" id="signManifest" accept=".json,application/json">
+            <span class="slot-title">Manifest (.json)</span>
+            <span class="slot-file mono" data-file>nessun file</span>
+          </label>
+          <label class="check"><input type="checkbox" id="useSessionKey"> Usa la chiave creata qui sopra</label>
+          <label class="slot compact">
+            <input class="sr-only" type="file" id="signKey" accept=".pem,application/x-pem-file">
+            <span class="slot-title">Chiave privata (.pem)</span>
+            <span class="slot-file mono" data-file>nessun file</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Passphrase</span>
+            <input class="text" id="signPass" type="password" autocomplete="current-password">
+          </label>
+          <label class="field">
+            <span class="field-label">Nome nel documento</span>
+            <input class="text" id="signHandle" type="text" autocomplete="off" placeholder="IlTuoNome">
+          </label>
+          <button class="primary small" id="signBtn" type="button"><span>Firma</span><span class="arrow" aria-hidden="true">→</span></button>
+          <div class="mini-result" id="signResult" hidden>
+            <p class="mono" id="signResultText"></p>
+            <div class="btn-row">
+              <button class="ghost" id="dlSigned" type="button">Manifest firmato (.json)</button>
+              <button class="ghost" id="stampBtn" type="button">Data certa (.ots)</button>
+            </div>
+            <p class="help" id="stampHelp" hidden></p>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <header class="card-head">
+          <span class="card-letter">C</span>
+          <div><h2>Pubblica il fingerprint</h2><p class="mono muted">due file, nessun server</p></div>
+        </header>
+        <div class="card-body">
+          <label class="check"><input type="checkbox" id="useSessionPub"> Usa la chiave pubblica creata qui sopra</label>
+          <label class="slot compact">
+            <input class="sr-only" type="file" id="regKey" accept=".pem,application/x-pem-file">
+            <span class="slot-title">Chiave pubblica (.pem)</span>
+            <span class="slot-file mono" data-file>nessun file</span>
+          </label>
+          <label class="field">
+            <span class="field-label">Nome sulla pagina</span>
+            <input class="text" id="regHandle" type="text" autocomplete="off" placeholder="IlTuoNome">
+          </label>
+          <button class="primary small" id="regBtn" type="button"><span>Genera la pagina</span><span class="arrow" aria-hidden="true">→</span></button>
+          <div class="mini-result" id="regResult" hidden>
+            <p class="mono" id="regResultText"></p>
+            <div class="btn-row">
+              <button class="ghost" id="dlRegHtml" type="button">index.html</button>
+              <button class="ghost" id="dlRegJson" type="button">fingerprint.json</button>
+            </div>
+            <p class="help">Carica i due file sul tuo sito o su GitHub Pages, poi metti il link in bio: chi verifica confronta il fingerprint con quello pubblicato da te.</p>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p class="mono">PhotoShield <span id="version">—</span> · MIT · ricerca, non garanzia</p>
+  <p class="mono"><a href="https://github.com/Giuricx/PhotoShield" rel="noopener noreferrer" target="_blank">github.com/Giuricx/PhotoShield ↗</a></p>
+</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+  <div class="drawer-grab" aria-hidden="true"></div>
+  <header class="drawer-head">
+    <div>
+      <p class="mono drawer-kicker">Risultato <span id="drawerJob"></span></p>
+      <h2 id="drawerTitle">Protezione completata</h2>
+    </div>
+    <button class="drawer-close" id="drawerClose" type="button" aria-label="Chiudi il risultato">✕</button>
+  </header>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
